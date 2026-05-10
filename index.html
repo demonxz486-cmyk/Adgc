@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CoinFarm</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        .glass-card { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); }
+        .tab-btn.active { border-bottom: 2px solid #3b82f6; color: #3b82f6; }
+        .oil-rig-anim { animation: rig-shake 2s infinite ease-in-out; }
+        @keyframes rig-shake { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(2deg); } }
+        .tap-particle { position: absolute; pointer-events: none; animation: flyUp 0.8s ease-out forwards; }
+        @keyframes flyUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-100px); opacity: 0; } }
+        body { background: #020617; color: white; user-select: none; -webkit-tap-highlight-color: transparent; }
+        .page { display: none; }
+        .page.active { display: block; animation: fadeIn 0.3s; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body class="h-screen flex flex-col font-sans overflow-hidden">
+
+    <!-- Header -->
+    <header class="p-4 glass-card flex justify-between items-center z-50">
+        <div class="flex items-center gap-3">
+            <div id="avatar-container" class="w-10 h-10 rounded-full border-2 border-yellow-500 overflow-hidden shadow-lg shadow-yellow-500/20">
+                <img id="user-pfp" src="" class="w-full h-full object-cover">
+            </div>
+            <div>
+                <p id="user-name" class="text-xs font-bold text-slate-400">@player</p>
+                <p id="oil-display" class="text-lg font-black text-yellow-400">0 🛢</p>
+            </div>
+        </div>
+        <div class="text-right">
+            <p class="text-[10px] text-slate-500 uppercase tracking-widest">Income</p>
+            <p id="income-display" class="text-green-400 font-mono">+0/s</p>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto pb-24">
+        
+        <!-- PAGE: MINE -->
+        <section id="page-mine" class="page active p-6 flex flex-col items-center justify-center h-full">
+            <div id="tap-zone" class="relative w-64 h-64 flex items-center justify-center">
+                 <div class="absolute -top-12 z-10 text-center">
+                    <div id="worker-avatar" class="w-14 h-14 rounded-full border-4 border-slate-800 mx-auto bg-slate-700"></div>
+                    <div class="h-4 w-1 bg-slate-800 mx-auto"></div>
+                 </div>
+                 <div class="oil-rig-anim cursor-pointer active:scale-95 transition-transform">
+                    <svg width="180" height="220" viewBox="0 0 100 120">
+                        <path d="M50 10 L80 110 H20 L50 10" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+                        <rect x="45" y="40" width="10" height="40" fill="#fbbf24" />
+                        <circle cx="50" cy="40" r="8" fill="#f59e0b" />
+                    </svg>
+                 </div>
+            </div>
+
+            <div class="w-full max-w-xs mt-12">
+                <div class="flex justify-between text-xs mb-2 text-blue-300 font-bold">
+                    <span>⚡ ENERGY</span>
+                    <span id="energy-text">100/100</span>
+                </div>
+                <div class="w-full h-3 bg-slate-800 rounded-full border border-slate-700">
+                    <div id="energy-bar" class="h-full bg-gradient-to-r from-blue-600 to-cyan-400 transition-all duration-300" style="width: 100%"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PAGE: STOCKS -->
+        <section id="page-stocks" class="page p-4">
+            <h2 class="text-xl font-black mb-4 flex items-center gap-2">📈 Инвестиции</h2>
+            <div id="stocks-list" class="space-y-3"></div>
+        </section>
+
+        <!-- PAGE: MARKET -->
+        <section id="page-market" class="page p-4">
+             <h2 class="text-xl font-black mb-4">🛒 Маркетплейс</h2>
+             <div class="grid grid-cols-2 gap-4" id="market-list"></div>
+             <div class="mt-6 p-4 glass-card rounded-2xl">
+                <h3 class="font-bold text-red-400">🎲 Кейс Удачи</h3>
+                <p class="text-xs text-slate-400">Шанс на редкий скин или много нефти!</p>
+                <button onclick="buyCase()" class="mt-3 w-full py-2 bg-red-600 rounded-xl font-bold">50,000 🛢</button>
+             </div>
+        </section>
+
+        <!-- PAGE: ADMIN -->
+        <section id="page-admin" class="page p-4">
+            <h2 class="text-xl font-black mb-4 text-red-500">👑 Admin Panel</h2>
+            <div class="space-y-4">
+                <input id="admin-target" type="number" placeholder="User ID" class="w-full p-3 bg-slate-800 rounded-xl border border-slate-700">
+                <button onclick="adminAction('addOil', 1000000)" class="w-full py-3 bg-yellow-600 rounded-xl font-bold">Give 1M Oil</button>
+                <button onclick="adminAction('ban', 0)" class="w-full py-3 bg-red-600 rounded-xl font-bold">Ban User</button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Navigation -->
+    <nav class="fixed bottom-0 left-0 right-0 glass-card p-2 flex justify-around items-center rounded-t-3xl border-t border-white/10">
+        <button onclick="switchPage('mine')" class="tab-btn p-3 flex flex-col items-center active" data-tab="mine">
+            <span class="text-xl">⛏️</span><span class="text-[10px] mt-1">Добыча</span>
+        </button>
+        <button onclick="switchPage('stocks')" class="tab-btn p-3 flex flex-col items-center" data-tab="stocks">
+            <span class="text-xl">📊</span><span class="text-[10px] mt-1">Акции</span>
+        </button>
+        <button onclick="switchPage('market')" class="tab-btn p-3 flex flex-col items-center" data-tab="market">
+            <span class="text-xl">🛍️</span><span class="text-[10px] mt-1">Рынок</span>
+        </button>
+        <button onclick="switchPage('admin')" id="admin-tab" class="tab-btn p-3 flex flex-col items-center hidden">
+            <span class="text-xl">⚙️</span><span class="text-[10px] mt-1">Админ</span>
+        </button>
+    </nav>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.enableClosingConfirmation();
+
+        let user = null;
+        let income = 0;
+        let stocks = [];
+        let skins = [];
+
+        async function sync() {
+            const rawUser = tg.initDataUnsafe?.user || { id: 123, username: 'local_dev' };
+            const res = await fetch('/api/sync', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ id: rawUser.id, username: rawUser.username })
+            });
+            const data = await res.json();
+            user = data.user;
+            income = data.income;
+            stocks = data.stocks;
+            skins = data.skins;
+            
+            if (user.id === 123 || data.isAdmin) document.getElementById('admin-tab').classList.remove('hidden');
+            
+            renderUI();
+        }
+
+        function renderUI() {
+            document.getElementById('oil-display').innerText = Math.floor(user.oil).toLocaleString() + ' 🛢';
+            document.getElementById('income-display').innerText = '+' + income.toLocaleString() + '/s';
+            document.getElementById('energy-text').innerText = `${Math.floor(user.energy)}/${user.maxEnergy}`;
+            document.getElementById('energy-bar').style.width = `${(user.energy/user.maxEnergy)*100}%`;
+            document.getElementById('user-pfp').src = tg.initDataUnsafe?.user?.photo_url || 'https://ui-avatars.com/api/?name=Farm';
+            document.getElementById('worker-avatar').style.backgroundImage = `url(${document.getElementById('user-pfp').src})`;
+            document.getElementById('worker-avatar').style.backgroundSize = 'cover';
+            document.getElementById('user-name').innerText = '@' + user.username;
+
+            const stocksList = document.getElementById('stocks-list');
+            stocksList.innerHTML = stocks.map(s => {
+                const lvl = user.stocks[s.id] || 0;
+                const cost = s.baseCost * (lvl + 1);
+                return `
+                    <div class="glass-card p-4 rounded-2xl flex justify-between items-center border-l-4 border-blue-500">
+                        <div>
+                            <p class="font-bold">${s.name}</p>
+                            <p class="text-xs text-slate-400">Уровень: ${lvl} | +${s.baseIncome * (lvl||1)}/s</p>
+                        </div>
+                        <button onclick="buyStock(${s.id})" class="bg-blue-600 px-4 py-2 rounded-xl text-xs font-bold">${cost.toLocaleString()} 🛢</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('tap-zone').addEventListener('touchstart', (e) => {
+            if (user.energy < 1) return;
+            
+            user.energy--;
+            const power = user.tapLvl * (user.boost ? 10 : 1);
+            user.oil += power;
+            
+            // Visual Particle
+            const touch = e.touches[0];
+            const p = document.createElement('div');
+            p.className = 'tap-particle text-yellow-400 font-black text-2xl';
+            p.innerText = `+${power}`;
+            p.style.left = touch.clientX + 'px';
+            p.style.top = touch.clientY + 'px';
+            document.body.appendChild(p);
+            setTimeout(() => p.remove(), 800);
+            
+            tg.HapticFeedback.impactOccurred('medium');
+            renderUI();
+            
+            fetch('/api/tap', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ id: user.id, count: 1 })
+            });
+        });
+
+        function switchPage(p) {
+            document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
+            document.getElementById('page-' + p).classList.add('active');
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelector(`[data-tab="${p}"]`).classList.add('active');
+        }
+
+        async function buyStock(sid) {
+             // Simple API call logic here
+             sync();
+        }
+
+        sync();
+        setInterval(sync, 10000); // Background sync every 10s
+    </script>
+</body>
+</html>
